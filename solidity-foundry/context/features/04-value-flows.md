@@ -25,7 +25,9 @@ path that moves value following pull payments, safe transfers and protocol-favou
 - [ ] Fee collection is a pull: fees accrue to a balance and only the locked role can withdraw them to the locked recipient, emitting an event; a test proves no other account can.
 - [ ] Every function that moves value is `nonReentrant`; a test with a malicious token / receiver mock in `test/Helpers.sol` proves a re-entrant call reverts with `ReentrancyGuardReentrantCall()`.
 - [ ] Tokens that return no value or `false` on transfer are handled (mock tokens in `test/Helpers.sol`); no code path assumes 18 decimals; fee-on-transfer and rebasing tokens are documented as out of scope in NatSpec.
-- [ ] Invariant suite `test/invariant/Vault.invariant.t.sol` (handler: deposit / withdraw / collect by several actors) proves every locked invariant, starting with solvency: the vault's asset balance ≥ total user balances + accrued fees.
+- [ ] Invariant suite `test/invariant/Vault.invariant.t.sol` (handler: deposit / withdraw / collect by several actors, plus a direct token transfer to the vault — a donation) proves every locked invariant, starting with solvency: the vault's asset balance ≥ total user balances + accrued fees; what the vault owes is computed from `totalDeposits` and `accruedFees` only, never from `asset.balanceOf(vault)`.
+- [ ] Access control and the pause policy locked in FEAT-02 hold for the vault: a test per restricted function calls it from an account without the role (or a non-owner) and expects the locked revert; paused functions revert with `EnforcedPause()` and withdrawals behave as the lock says; `test/Main.t.sol` asserts the role holders.
+- [ ] The vault and `FeeMath` are added to `script/Deploy.s.sol` `deploy()`; their registry rows in `context/api-context.md` and `context/storage.md` are switched to `built`; `forge fmt --check`, `forge build`, `forge test` and `slither . --fail-medium` pass.
 
 ## Contract
 
@@ -67,6 +69,8 @@ Draft material for `/contract 04` — not locked.
 
 - Rounding always favours the protocol, stated per formula; never bare `a * b / c`.
 - Checks → effects → interactions; pull over push (`security-rules.md` rules 1–3, 8–10).
+- Internal totals, never `balanceOf(address(this))`, decide what is owed (`security-rules.md` rule 29).
+- Built in the form chosen at `/setup`. If this contract is UUPS: it inherits the `contracts-upgradeable` bases, and `initialize(...)`, `upgradeToAndCall`, the upgrader role and `_authorizeUpgrade` are listed in this feature's own `### Functions` / `### Roles` before lock (`security-rules.md` rules 16, 27) — FEAT-05 does not add them later.
 
 ## Implementation home
 

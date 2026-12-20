@@ -20,7 +20,9 @@ registries below: an existing one that fits is used, never duplicated under a ne
 ## Access model
 
 - Roles come from OpenZeppelin (`AccessControlDefaultAdminRules` or `Ownable2Step`) — which
-  one is a developer decision in FEAT-02. Every role is a row in `storage.md` → Roles.
+  one is a developer decision in FEAT-02, together with the pause policy and whether renouncing
+  is disabled. Every role is a row in `storage.md` → Roles; each contract feature implements
+  and tests them for its own contract.
 - Default: **restricted**. A state-changing external function without a role modifier must be
   listed as `anyone` in the function registry, with the reason in its feature's `### Roles`.
 - Value flows: every function that can move funds out of a contract is marked in the registry
@@ -35,10 +37,12 @@ never redeclared.
 
 ## Contract registry (living document)
 
-Updated by the build with every contract it adds; audited by `/review`.
+Rows are added as `planned` at `/contract NN lock` (developer-approved) and switched to `built`
+by the build that adds the code; audited by `/review`. The same `Status` column is in every
+registry below.
 
-| Contract | Interface | Kind (immutable / UUPS / library) | Feature | Purpose |
-| --- | --- | --- | --- | --- |
+| Contract | Interface | Kind (immutable / UUPS / library) | Status (planned / built) | Feature | Purpose |
+| --- | --- | --- | --- | --- | --- |
 | _(empty — first row added by the first contract feature)_ |
 
 ## Function registry
@@ -47,20 +51,20 @@ One row per external or public state-changing function, and per view function ot
 or clients rely on. Checked before adding new ones (reuse > duplicate); compared by `/review`
 with `forge inspect <Contract> methodIdentifiers`.
 
-| Contract | Function signature | Who may call | Moves value | Events | Errors | Feature |
-| --- | --- | --- | --- | --- | --- | --- |
+| Contract | Function signature | Who may call | Moves value | Events | Errors | Status | Feature |
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | _(empty)_ |
 
 ## Event registry
 
-| Contract | Event signature (indexed fields marked) | Emitted by | Feature |
-| --- | --- | --- | --- |
+| Contract | Event signature (indexed fields marked) | Emitted by | Status | Feature |
+| --- | --- | --- | --- | --- |
 | _(empty)_ |
 
 ## Error registry
 
-| Contract / interface | Custom error signature | Raised when | Feature |
-| --- | --- | --- | --- |
+| Contract / interface | Custom error signature | Raised when | Status | Feature |
+| --- | --- | --- | --- | --- |
 | _(empty)_ |
 
 ## Role registry
@@ -78,6 +82,7 @@ the developer's deploy output.
 1. No external function, event or custom error outside these registries and the locked
    `## Contract` of its feature.
 2. The compiled ABI (`forge inspect <Contract> methodIdentifiers` / `events` / `errors`) and
-   the registries agree — a difference is a bug, not a doc update.
+   the registry rows marked `built` agree — a difference is a bug, not a doc update. A `planned`
+   row is a locked decision that has no code yet.
 3. Interfaces are declared once in `src/interfaces/` — never re-declared inline in another
    contract or in a test.

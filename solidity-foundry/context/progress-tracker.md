@@ -20,10 +20,10 @@ Statuses: `todo` · `in-progress` · `done` (derived from the capability checkbo
 | Feature | Title | Status | Capabilities ([x]/total) | Open bugs | Updated |
 | ------- | ----- | ------ | ------------------------ | --------- | ------- |
 | FEAT-01 | Contracts Setup & Scaffold | todo | 0/7 | 0 | 2026-12-19 |
-| FEAT-02 | Access Control | todo | 0/6 | 0 | 2026-12-19 |
-| FEAT-03 | Core Contract | todo | 0/7 | 0 | 2026-12-19 |
-| FEAT-04 | Value Flows | todo | 0/7 | 0 | 2026-12-19 |
-| FEAT-05 | Upgrade Policy | todo | 0/6 | 0 | 2026-12-19 |
+| FEAT-02 | Access Control | todo | 0/5 | 0 | 2026-12-19 |
+| FEAT-03 | Core Contract | todo | 0/9 | 0 | 2026-12-19 |
+| FEAT-04 | Value Flows | todo | 0/9 | 0 | 2026-12-19 |
+| FEAT-05 | Upgrade Policy | todo | 0/7 | 0 | 2026-12-19 |
 | FEAT-06 | Deploy Scripts | todo | 0/7 | 0 | 2026-12-19 |
 | FEAT-07 | Security Review | todo | 0/6 | 0 | 2026-12-19 |
 | FEAT-08 | Contracts Testing | todo | 0/7 | 0 | 2026-12-19 |

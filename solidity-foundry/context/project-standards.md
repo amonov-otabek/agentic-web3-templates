@@ -93,15 +93,20 @@ launch`). `kit_check.py --debt` lists them all.
 - Admin transfer is two-step (`Ownable2Step` / `AccessControlDefaultAdminRules`).
 - Token movement goes through `SafeERC20` (`safeTransfer`, `safeTransferFrom`,
   `forceApprove`); native-currency sends use OpenZeppelin `Address.sendValue` on a pull path.
+- What a contract owes comes from its own totals, never from `balanceOf(address(this))` or
+  `address(this).balance` (`security-rules.md` rule 29).
 - Paths that move value are `nonReentrant` and credit before they pay.
 
 ## Storage
 
 - Storage variables are declared in the order recorded in `context/storage.md`; a change to
   that file comes first and is the developer's decision.
-- Upgradeable (when chosen at `/setup`): OpenZeppelin `Initializable` + `UUPSUpgradeable`;
-  constructor calls `_disableInitializers()`; `initialize` is `initializer` and sets every
-  role; `_authorizeUpgrade` is role-gated; storage append-only. After changing storage, run
+- Upgradeable (when chosen at `/setup`): OpenZeppelin `Initializable` + `UUPSUpgradeable` and
+  the `contracts-upgradeable` variant of every other base; the constructor contains only
+  `_disableInitializers()`; `initialize` is `initializer`, calls each base's `__<Base>_init`
+  once and sets every role; the proxy is created with the `initialize` calldata in the same
+  transaction; `_authorizeUpgrade` is role-gated; storage append-only, no hand-written ERC-7201
+  struct (`security-rules.md` rules 16, 27, 28). After changing storage, run
   `forge inspect <Contract> storageLayout` and diff it against `context/storage.md`.
 - Immutable (when chosen): no proxy, no initializer; configuration through the constructor.
 
@@ -129,7 +134,8 @@ launch`). `kit_check.py --debt` lists them all.
   see `context/architecture.md` → **Test structure**. No test contract in `src/`.
 - New behaviour ships with a happy-path test plus a revert test for every custom error it can
   raise and for every role check (an unauthorised caller). Functions with numeric inputs get a
-  fuzz test (`testFuzz_…`, inputs narrowed with `bound`, not `vm.assume`, where possible).
+  fuzz test (`testFuzz_…`, inputs narrowed with `bound`, not `vm.assume`, where possible); the
+  default profile has no fuzz `seed`.
   Every invariant in the locked `### Invariants` gets an `invariant_…` test through a handler.
 - Events are asserted with `vm.expectEmit`; reverts by selector and arguments.
 - A fuzz or invariant failure is a finding: record the counterexample in the bug, never

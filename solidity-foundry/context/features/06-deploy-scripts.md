@@ -18,9 +18,9 @@ recorded.
 
 `[x]` = available in this app (checked by `/review`). `[ ]` = not available yet.
 
-- [ ] `script/Deploy.s.sol` deploys and wires every contract from one plain `deploy(...)` function wrapped by `run()` in `vm.startBroadcast()` / `vm.stopBroadcast()`; all addresses and parameters come from env or arguments — no literal address, key or URL in the script.
+- [ ] `script/Deploy.s.sol` (started in FEAT-01, extended by each contract feature) deploys and wires every contract from one plain `deploy(...)` function wrapped by `run()` in `vm.startBroadcast()` / `vm.stopBroadcast()`; a UUPS proxy is created with its `initialize` calldata in the same transaction; all addresses and parameters come from env or arguments — no literal address, key or URL in the script.
 - [ ] `test/Setup.sol` deploys through the same `deploy(...)` function and `test/Main.t.sol` asserts the result: constructor arguments, every role holder, initial state, and that the deployer keeps no role the lock does not give it.
-- [ ] The script runs end to end against local `anvil` (`--rpc-url local --broadcast --unlocked --sender <anvil account address>`) without any private key; running it twice from a fresh chain gives the same addresses.
+- [ ] The script runs end to end against local `anvil` (`cast chain-id --rpc-url local` prints `31337` first; then `--rpc-url local --broadcast --unlocked --sender <anvil account address>`) without any private key; running it twice from a fresh chain gives the same addresses.
 - [ ] Fork simulation: the script runs with `--fork-url $<CHAIN>_RPC_URL` and no `--broadcast` for every target chain, and the report lists the simulated addresses, constructor arguments, role holders and estimated gas.
 - [ ] The developer hand-off is written: the exact `forge script … --broadcast --verify` command per chain with the signer flag left to the developer, and the pre-deploy checklist from `context/security-rules.md` filled in — the agent runs neither.
 - [ ] After the developer's deploy, `deployments/<chain>.json` records address, transaction hash, block, constructor arguments, commit and compiler settings from the developer's output, and a read-only check (`cast call` / `cast code`) confirms the recorded addresses hold the expected contracts and roles.

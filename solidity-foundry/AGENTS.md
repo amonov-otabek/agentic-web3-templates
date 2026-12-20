@@ -65,9 +65,9 @@ it up or down.
 
 | Lane | When | Path |
 | --- | --- | --- |
-| **Small** | one small change: a typo, copy, a style token, config, a bug with an obvious one-place fix — no new contract, function, storage slot or dependency, no open decision — and nothing in `src/` of a deployed contract | change → test if it is logic → gates on the changed files → `kit_check` → one Session notes line. No prototype, contract or plan |
+| **Small** | one small change: a typo, copy, a style token, config, a bug with an obvious one-place fix — no new contract, function, storage slot or dependency, no open decision — nothing in `src/` of a deployed contract, and not `foundry.toml` compiler / EVM-version / optimizer / remapping settings, `foundry.lock` or `slither.config.json` | change → test if it is logic → gates on the changed files → `kit_check` → one Session notes line. No prototype, contract or plan |
 | **Medium** | one capability inside a feature that is already locked, or a bug that needs a few files | build that capability (or `/solve` the bug) → `/review` |
-| **Large** | a new feature, contract, function or storage slot; anything touching storage layout, value flows, security, roles or a deploy script | the full path, and build shows its plan and waits for "go" before writing code |
+| **Large** | a new feature, contract, function or storage slot; anything touching storage layout, value flows, security, roles or a deploy script; any compiler, EVM-version, optimizer, toolchain-version or dependency-version change (it changes the bytecode or the gates) | the full path, and build shows its plan and waits for "go" before writing code |
 
 If a change outgrows its lane (a "small" fix turns out to need a new function or storage slot), stop,
 say so, and continue in the right lane.
@@ -190,7 +190,7 @@ Bug IDs are `BUG-<NN>-<n>`, never reused.
 | `context/memory/*.md` | after a build or a solve, new knowledge only |
 | `architecture.md`, `*-rules.md`, `project-*.md`, `storage.md` | developer; agents only with explicit approval |
 | `deployments/<chain>.json` | agents, only from the developer's deploy output (`security-rules.md` → Keys and deploys) |
-| Registries (contracts, functions, events, errors and roles in `api-context.md`) | build and solve |
+| Registries (contracts, functions, events, errors and roles in `api-context.md`) | `/contract NN lock` (`planned` rows, developer-approved); build and solve (`built`) |
 
 Re-read any shared file immediately before writing it; touch only your own section; if it
 changed since you read it, re-read and re-apply.
@@ -216,7 +216,9 @@ changed since you read it, re-read and re-apply.
    in two places) fail: extract one library or internal function and call it from both
 7. Contract: functions, events, custom errors and roles match the feature's locked `## Contract`,
    and every locked invariant has an invariant test; storage matches `context/storage.md` — when
-   upgradeable, `forge inspect <Contract> storageLayout` diffed against it shows appends only
+   upgradeable, `forge inspect <Contract> storageLayout` diffed against it shows appends only, the
+   `openzeppelin-contracts-upgradeable` tag is unchanged, and the proxy is created with its
+   `initialize` calldata (`security-rules.md` rules 16, 27, 28)
 
 ## 6. Decisions belong to the developer
 

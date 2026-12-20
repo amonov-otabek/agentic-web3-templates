@@ -51,9 +51,12 @@ silent exception.
 14. **No `tx.origin` for authorisation** — any contract the user calls can pass that check.
 15. **Signatures use EIP-712 with nonce, deadline and chain id** (`EIP712`, `ECDSA`, `Nonces`) —
     without them a signature replays on another call, another contract or another chain.
-16. **Initializers are protected and the implementation's initializers are disabled**
-    (`initializer` modifier; `_disableInitializers()` in the constructor) — an open initializer
-    lets anyone take ownership of the proxy or the implementation.
+16. **Initializers are protected, the implementation's initializers are disabled, and a proxy is
+    never left un-initialized** (`initializer` modifier; `_disableInitializers()` in the
+    constructor; the proxy is created as
+    `new ERC1967Proxy(impl, abi.encodeCall(<Name>.initialize, (...)))` — deploy and initialize in
+    one transaction) — an open initializer lets anyone take ownership of the proxy or the
+    implementation.
 17. **Pause / emergency path is a developer decision** — who can pause, what pausing stops and
     whether withdrawals stay open are recorded before build; agents never add or omit a pause
     on their own.
@@ -81,6 +84,44 @@ silent exception.
     corrupts every deployed proxy; `forge inspect <Contract> storageLayout` is diffed against
     `context/storage.md` before every upgrade (gate 7).
 26. **`_authorizeUpgrade` is role-gated and tested** — an open upgrade function is a full takeover.
+27. **An upgradeable contract is upgradeable from its first line.** It inherits the
+    `@openzeppelin/contracts-upgradeable` variant of every base that has one (read
+    `lib/openzeppelin-contracts-upgradeable/` at the pinned tag; a base from
+    `@openzeppelin/contracts` is used only when the upgradeable package ships no variant of it);
+    its constructor contains nothing but `_disableInitializers()`; `initialize` calls each base's
+    `__<Base>_init` exactly once and sets every role — a constructor behind a proxy runs on the
+    implementation, so the proxy would have no name, no admin and no cap.
+28. **Namespaced storage is not covered by the layout diff.** `forge inspect … storageLayout`
+    does not list ERC-7201 namespaces, which is where OpenZeppelin's upgradeable bases keep their
+    state. So: the `openzeppelin-contracts-upgradeable` tag never changes between two versions
+    of a deployed proxy without a developer decision; the project's own state is never put in a
+    hand-written ERC-7201 struct; and every upgrade of a live proxy has a fork test
+    (`test/fork/Upgrade<Name>.fork.t.sol`) that reads every public value and every role holder
+    of the LIVE proxy before and after `upgradeToAndCall` and asserts they are equal. Adding
+    OpenZeppelin's upgrade validator (`openzeppelin-foundry-upgrades`, needs `ffi`) is a
+    developer decision at `/setup`.
+
+### Accounting and calls
+
+29. **Accounting never reads `token.balanceOf(address(this))` or `address(this).balance` as the
+    amount owed or as a share price** — anyone can raise both (a donation, forced ETH). Track
+    internal totals; a share-based vault uses OpenZeppelin `ERC4626` with a non-zero
+    `_decimalsOffset()` (first-depositor inflation).
+30. **No external call whose target or calldata comes from the caller** — an arbitrary `call`
+    spends every approval users gave this contract.
+31. **Renouncing is one step and permanent** — `renounceOwnership` and
+    `renounceRole(DEFAULT_ADMIN_ROLE, …)` bypass the two-step transfer of rule 13. Overriding
+    them to revert, or keeping them, is a developer decision recorded in the feature's
+    `### Roles`; an agent never leaves the default without that record.
+32. **Signatures from contracts and packed hashes** — verify with `SignatureChecker` when a
+    signer may be a contract (smart wallets, multisigs); never hash dynamic types with
+    `abi.encodePacked` (two different inputs can give the same bytes).
+33. **`msg.value` is never read inside a loop or inside a multicall / delegatecall batch** — the
+    same value is counted once per iteration.
+34. **On L2s `block.number` is not the L2 block** — time windows use `block.timestamp` only.
+35. **View functions other protocols price from are consistent in the middle of a call, or are
+    documented as unsafe to read then** (read-only reentrancy) — a `nonReentrant` state change
+    does not protect a view read from inside the callback.
 
 ## Keys and deploys (HARD)
 
@@ -91,6 +132,12 @@ silent exception.
 - Agents write `script/*.s.sol` and run them against local `anvil` (`--broadcast --unlocked
   --sender <anvil account address>`, chain id 31337) and as a fork simulation (`--fork-url`,
   no `--broadcast`). Tests use `makeAddr` actors and `vm.prank`, never a real key.
+- Before every `--broadcast`: `cast chain-id --rpc-url local` must print `31337`; anything else,
+  stop and say so. Never `--broadcast` to a forked `anvil` — it carries the forked chain's id,
+  and its `broadcast/` output would look like a real deploy record.
+- An upgrade or admin action whose caller is a multisig cannot be broadcast by `forge script`:
+  the hand-off is the target address and the calldata (`cast calldata …`) for the developer's
+  multisig, plus the fork simulation that shows its effect.
 - Public testnet and mainnet deploys are run by the developer with their own signer (hardware
   wallet, encrypted keystore or multisig). The agent prepares the exact command and the
   pre-deploy checklist below, and afterwards records addresses and transaction hashes in
@@ -111,7 +158,7 @@ silent exception.
 4. Admin / owner / upgrader addresses are the developer's multisig or hardware-wallet addresses
    — confirmed by the developer, not taken from a default.
 5. Compiler version, optimizer runs and `evm_version` match `foundry.toml` and are supported by
-   the target chain.
+   the target chain; the Foundry release is the pinned one.
 6. Independent audit: status stated by the developer (`progress-tracker.md` → Audit).
 7. The exact `forge script … --broadcast --verify` command, with the signer flag left for the
    developer to fill.
@@ -135,4 +182,5 @@ silent exception.
   `## Contract`.
 - Silence Slither, the compiler or a failing invariant to get a gate green.
 - Update `.gas-snapshot` or weaken a fuzz / invariant bound to hide a regression.
+- Put a fixed fuzz `seed` in the default profile, or deploy a proxy without its initializer call.
 - Call a gate-green contract "audited" or "safe".

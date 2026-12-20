@@ -19,15 +19,16 @@ independent audit before mainnet. That is the developer's line in
 | ---------------- | ----------------------------------------------------------------- | ---- |
 | Language         | Solidity 0.8.x — one exact compiler version in `foundry.toml` (`solc = "TBD (set at /setup)"`); deployable contracts use the same exact `pragma solidity 0.8.x;`, never a floating `^` | all source |
 | Compiler settings | `optimizer = true`, `optimizer_runs = TBD (set at /setup)`, `evm_version = "TBD (set at /setup)"` — explicit, because target chains support different opcodes | bytecode |
+| Toolchain version | Foundry: TBD (set at /setup — one exact release, e.g. `v1.5.1`; `forge lint`, `deny = "warnings"` and `foundry.lock` need a recent 1.x). The same version is pinned in CI (`foundry-toolchain` `version:`) and stated in the README — `forge fmt` and `forge lint` output change between releases | every gate |
 | Toolchain        | Foundry: `forge` (build, test, fmt, lint, coverage, snapshot, script, inspect), `anvil` (local chain), `cast` (read-only chain queries) | build / test / deploy scripts |
 | Dependencies     | `forge install <owner>/<repo>@<tag>` → git submodules in `lib/`, tag + commit recorded in `foundry.lock`; remappings in `foundry.toml` | libraries |
 | Standard library | OpenZeppelin Contracts 5.x (`@openzeppelin/contracts`), plus `@openzeppelin/contracts-upgradeable` only when upgradeable | tokens, access control, pausing, reentrancy guard, safe transfers, signatures, proxies |
 | Test library     | `forge-std` (`Test`, `Script`, cheatcodes, `StdInvariant`)        | tests and scripts |
-| Static analysis  | Slither (`slither-analyzer` from PyPI, CLI `slither`), settings in `slither.config.json`; `forge lint` (built into forge, runs on `forge build`) | gate 2 |
+| Static analysis  | Slither (`slither-analyzer==TBD (set at /setup)` from PyPI — one exact version, pinned in CI; CLI `slither`), settings in `slither.config.json`; `forge lint` (built into forge, runs on `forge build`) | gate 2 |
 | Target chains    | EVM chains: TBD (set at /setup — e.g. Ethereum, Base, Arbitrum, BNB Chain), locked once | deploy targets |
-| Upgradeability   | TBD (set at /setup): **immutable** or **UUPS** (`UUPSUpgradeable` behind `ERC1967Proxy`), locked once — changing it later breaks storage | lifecycle |
+| Upgradeability   | TBD (set at /setup): **immutable** or **UUPS** (`UUPSUpgradeable` behind `ERC1967Proxy`) — one choice per deployable contract, locked once, before that contract's `/contract`; changing it later breaks storage | lifecycle |
 | Deploy records   | `deployments/<chain>.json` (addresses, tx hashes, block, commit, compiler settings), committed | source of truth for addresses |
-| CI               | `foundry-rs/foundry-toolchain` action + the Commands below        | every push |
+| CI               | `foundry-rs/foundry-toolchain` action at the pinned Foundry version + the pinned `slither-analyzer` + the Commands below | every push |
 
 `foundry.toml`, `foundry.lock`, `.gitmodules` and `.gas-snapshot` are committed. `lib/` is
 third-party code at a pinned tag — never edited. OpenZeppelin is used as shipped: no
@@ -35,9 +36,15 @@ hand-written replacement of anything it provides (HARD — `security-rules.md`).
 
 Required `foundry.toml` keys (profile `default`): `src`, `test`, `script`, `out`, `libs`,
 `solc`, `evm_version`, `optimizer`, `optimizer_runs`, `deny = "warnings"`, `remappings`,
-`[fuzz] runs` + `seed` (a fixed seed keeps fuzz gas numbers reproducible for the snapshot),
-`[invariant] runs` + `depth` + `fail_on_revert`, `[fmt]`, `[rpc_endpoints]` (values read from
-env: `"${<CHAIN>_RPC_URL}"`, never a literal URL with a key).
+`[fuzz] runs` — and **no** `seed` in the default profile: a fixed seed makes every local and CI
+run fuzz the same inputs forever, so the suites stop finding anything new —
+`[invariant] runs` + `depth` + `fail_on_revert`, `[fmt]`, `[rpc_endpoints]`:
+`local = "http://127.0.0.1:8545"` plus one alias per target chain whose value is read from env
+(`"${<CHAIN>_RPC_URL}"`, never a literal URL with a key).
+
+Gas snapshot seed: TBD (set at /setup — one fixed hex value). It is passed only to the two
+Gas snapshot commands, as the env variable `FOUNDRY_FUZZ_SEED`, so their fuzz gas numbers are
+reproducible while the test runs stay unseeded.
 
 ## Commands
 
@@ -53,9 +60,10 @@ env: `"${<CHAIN>_RPC_URL}"`, never a literal URL with a key).
 | One file / one test | `forge test --match-path test/<Name>.t.sol` · `forge test --match-test <regex>` |
 | Invariant suites only | `forge test --match-path "test/invariant/**"` |
 | Fork tests (needs `<CHAIN>_RPC_URL` + the pinned block) | `forge test --match-path "test/fork/**"` |
-| Coverage of `src/` | `forge coverage --no-match-path "test/fork/**" --no-match-coverage "(script\|test)/" --report summary` |
-| Gas snapshot check | `forge snapshot --check --tolerance <percent> --no-match-path "test/{fork,invariant}/**"` |
-| Gas snapshot update (developer-approved only) | `forge snapshot --no-match-path "test/{fork,invariant}/**"` |
+| Coverage of `src/` | the **Coverage command** in the fenced block under this table (it contains a pipe character, which a table cell cannot hold unescaped) |
+| Gas snapshot check | `FOUNDRY_FUZZ_SEED=<snapshot seed> forge snapshot --check --tolerance <percent> --no-match-path "test/{fork,invariant}/**"` |
+| Gas snapshot update (developer-approved only) | `FOUNDRY_FUZZ_SEED=<snapshot seed> forge snapshot --no-match-path "test/{fork,invariant}/**"` |
+| Chain id of an RPC alias (before any `--broadcast`) | `cast chain-id --rpc-url local` — must print `31337` |
 | Static analysis | `slither . --fail-medium` |
 | Storage layout | `forge inspect <Contract> storageLayout` |
 | ABI surface (functions / events / errors) | `forge inspect <Contract> methodIdentifiers` · `events` · `errors` |
@@ -67,10 +75,18 @@ env: `"${<CHAIN>_RPC_URL}"`, never a literal URL with a key).
 | Public deploy — **developer only** | `forge script script/<Name>.s.sol:<Name> --rpc-url <chain> --broadcast --verify` with the developer's signer (`--ledger` / `--account <keystore name>`) |
 | Verify — **developer only** | `forge verify-contract <address> src/<Name>.sol:<Name> --chain <chain> --watch` |
 
+Coverage command (copy it exactly — no backslash before the `|`):
+
+```
+forge coverage --no-match-path "test/fork/**" --no-match-coverage "(script|test)/" --report summary
+```
+
 Build, `/review` and `/solve` run exactly these — keep them accurate. Agents never run the two
 **developer only** rows and never pass `--private-key`, `--mnemonics`, `--password` or `--password-file` to
 any command (`security-rules.md` → Keys and deploys). `--broadcast` is allowed only against the
-local `anvil` chain (chain id 31337).
+local `anvil` chain: before every `--broadcast`, `cast chain-id --rpc-url local` must print
+`31337` — anything else, stop. A forked `anvil` reports the forked chain's id, not 31337, so a
+fork is never broadcast to: forks are simulated with `--fork-url` and no `--broadcast`.
 
 Notes that keep the commands honest:
 
@@ -78,7 +94,9 @@ Notes that keep the commands honest:
   `--report lcov`) and compares it with the thresholds below. If coverage fails with "stack too
   deep", add `--ir-minimum` and say so in the report.
 - `forge snapshot --check --tolerance` is run without the invariant suites: their snapshot line
-  carries run counts, not gas.
+  carries run counts, not gas. `--check` exits non-zero when `.gas-snapshot` does not exist, so
+  FEAT-01 commits the first one. Both snapshot commands carry `FOUNDRY_FUZZ_SEED`; no other
+  command does.
 - Run `forge inspect … storageLayout` after a full `forge build`; on "storage layout missing
   from artifact" run `forge clean && forge build` first.
 - `slither .` drives `forge build` itself and reads `slither.config.json` (`filter_paths` for
@@ -133,7 +151,7 @@ Every project built from this template uses this exact test layout. Gate 4 fails
 
 ```
 test/
-├── Main.t.sol             ← deployment wiring: the deploy script's result is the system under test
+├── Main.t.sol             ← deployment wiring: the deploy script's result is the system under test (from FEAT-01 on)
 ├── App.t.sol              ← system-level flows across contracts
 ├── Setup.sol              ← base test contract: actors, deployment, labels (no assertions)
 ├── Helpers.sol            ← builders, mocks, assertion helpers (the assert site stays visible)
@@ -170,7 +188,8 @@ src/Vault.sol (locked invariants)         → test/invariant/Vault.invariant.t.s
    and initial state. `App.t.sol` covers system-level flows across contracts only. `Setup.sol`
    is the abstract base test contract (`is Test`): named actors (`makeAddr`), the deployment
    (through the deploy script, so tests and deploys cannot drift), `vm.label` — no assertions,
-   no `.env` and no RPC required. `Helpers.sol` (`is Setup`) holds builders, mocks and
+   no `.env` and no RPC required. `script/Deploy.s.sol` therefore exists from FEAT-01 (an empty
+   `deploy()` returning a `Deployment` struct) and every contract feature adds its contract to it. `Helpers.sol` (`is Setup`) holds builders, mocks and
    assertion helpers that do not hide the assert site. Besides these four, the root holds only
    mirrored `<Name>.t.sol` files, mirrored folders, `invariant/` and `fork/`.
 3. **Mirror the source tree.** Every other test sits at the path of the file it tests: same
@@ -262,5 +281,10 @@ Locked decisions agents must not re-litigate.
 - **`Setup.sol` deploys through the deploy script** — what is tested is what is deployed.
 - **Agents never sign for a public network** — keys, public testnet and mainnet deploys, and
   verification are run by the developer.
-- **Upgradeability is decided once** — immutable or UUPS, at `/setup`; recorded in
-  `context/storage.md`.
+- **Upgradeability is decided once** — immutable or UUPS, per deployable contract, at `/setup`;
+  recorded in `context/storage.md`. A UUPS contract is built upgradeable from its first line
+  (its own feature lists `initialize`, `upgradeToAndCall` and the upgrader role) — never
+  converted afterwards.
+- **Unseeded fuzzing, seeded snapshot** — tests explore new inputs on every run; only the gas
+  snapshot uses a fixed seed.
+- **Pinned toolchain** — one Foundry release and one Slither version, the same locally and in CI.
